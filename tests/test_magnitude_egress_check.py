@@ -247,6 +247,30 @@ class MainTest(unittest.TestCase):
             return base(argv, timeout)
         self.assertEqual(self._main(run=run), 3)
 
+    def test_magnitude_process_spawned_mid_check_exits_3(self):
+        base = fake_run_with(self.pcap)
+        spawned = {"on": False}
+
+        def run(argv, timeout=60):
+            out = base(argv, timeout)
+            if argv[0] == "ps" and spawned["on"]:
+                return done(out.stdout + "  104   102 /opt/x/.magnitude/releases/bin/magnitude-inference --worker\n")
+            return out
+
+        def fake_polling(cmd, pid_fn, *_a, **_k):
+            spawned["on"] = True
+            pid_fn()
+            return (0, [], 0)
+        orig = mec.run_with_polling
+        mec.run_with_polling = fake_polling
+        try:
+            rc = mec.main(["--pcap", self.pcap, "--margin", "0", "--interval", "0"],
+                          run=run, state_path=self.state, at_rest_root=self.at_rest, llocal=self.fake_llocal)
+        finally:
+            mec.run_with_polling = orig
+        self.assertEqual(rc, 3)
+        self.assertFalse(os.path.exists(self.state))
+
     def test_poll_errors_fail(self):
         self.assertEqual(self._main(polled=(0, [], 2)), 1)
         self.assertEqual(self.state_result(), "fail")

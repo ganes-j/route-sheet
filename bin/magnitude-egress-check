@@ -275,17 +275,29 @@ def main(argv=None, run=_run, state_path=STATE_PATH, at_rest_root=MAGNITUDE_HOME
     socket_hits = []
     failed_polls = 0
     failed_runs = 0
+    seen_pids = set()
+
+    def pids_now():
+        current = magnitude_pids(run)
+        seen_pids.update(current)
+        return current
     for template, canary in zip(TEMPLATES, canaries):
         # llocal's optional positional prompt must directly follow the model, before any flags.
         cmd = [sys.executable, llocal, "run", args.model, template.format(canary=canary),
                "--no-pii", "--reasoning-effort", "none"]
-        rc, hits, errors = run_with_polling(cmd, lambda: magnitude_pids(run),
+        rc, hits, errors = run_with_polling(cmd, pids_now,
                                             lambda pids_now: foreign_sockets(pids_now, run),
                                             args.interval, args.margin)
         socket_hits.extend(hits)
         failed_polls += errors
         if rc != 0:
             failed_runs += 1
+
+    # The capture filter is fixed at start; a process Magnitude spawned since then was never captured.
+    uncaptured = sorted(seen_pids - set(pids))
+    if uncaptured:
+        return _cannot("Magnitude started process(es) %s during the check, outside the capture. Restart: %s"
+                       % (uncaptured, capture_command(args.pcap, sorted(seen_pids | set(pids)))))
 
     grown = os.path.getsize(args.pcap) - size_before
     with open(args.pcap, "rb") as f:
