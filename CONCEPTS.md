@@ -123,5 +123,15 @@ The §7 rule for review-gate feedback: classify each item against the unit's spe
 ### The three catalogs
 `LOCAL_MODELS.md`, `CODEX_MODELS.md`, and `ANTHROPIC_MODELS.md` — one per executor domain, each carrying per-model task-fit and cost behind a `last_refreshed` date. [templates/MODELS.md](templates/MODELS.md) indexes them; [templates/MODEL_REFRESH.md](templates/MODEL_REFRESH.md) is the refresh procedure.
 
+### Live pin
+The model and reasoning-effort setting recorded in the Codex CLI's own configuration, which `codex-implementer` inherits whenever a manifest row names no tier. The Codex catalog records it, and the catalog drift check keeps the pin, the configuration's own comment, the dispatch skill's wording and the catalog's factual tier table in agreement. A pin that has gone missing is reported as a parse error by that check, and is restored by pinning the CLI's effective default rather than by relaxing the check.
+
+### Catalog drift check
+The comparison that runs on a catalog refresh between a catalog's factual table and the live settings it describes (for Codex, the live pin; for local models, the installed inventory), reporting disagreement and offering a fix for a human to confirm. Distinct from the drift log, which records execution deviating from a routing assignment.
+
 ### Staleness / last_refreshed
 Each catalog's `last_refreshed` frontmatter date, measured against its `staleness_days` (default 30), decides fresh / stale / uninitialized — computed by `model_staleness.py`. A stale catalog gets a passive session-start line and a refresh *offer* at `/ce-plan` (the sole conversion surface); the refresh is never auto-run.
+
+## Flagged ambiguities
+
+- "drift" had been used for three things: the drift log (execution deviating from an assignment), the catalog drift check (a catalog disagreeing with the live settings it describes), and route-sheet-sync drift (the public mirror differing from the live twin). The first two are distinct entries above; the third is a sync concern, not a routing one.
