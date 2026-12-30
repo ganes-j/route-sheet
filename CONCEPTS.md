@@ -65,6 +65,9 @@ The gate that must pass before PII-bound work runs on Magnitude: canary prompts 
 ### Circuit breaker
 codex-dispatch's guard that stops re-trying a failing Codex unit and falls back to the coordinator instead of looping. The fallback is recorded as a drift-log line.
 
+### Leak check
+The publish gate run before any push of the public mirror: structural scans for machine paths, credential-shaped URLs and session ids over every tracked file, plus a private-term blocklist that never leaves the machine. It has no fixture exclusions by design; a test that needs a credential-shaped string assembles it at runtime so the source never carries one.
+
 ### Kill switch
 The `~/.claude/.router-off` sentinel file. Present → the router is off; work inline, no routing. The SessionStart hook reports the active/disabled state from it.
 
