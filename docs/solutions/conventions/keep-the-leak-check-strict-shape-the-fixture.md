@@ -6,7 +6,7 @@ problem_type: convention
 component: tooling
 severity: medium
 applies_when:
-  - "A test or fixture needs a URL of the form scheme://user:pass@host and leak-check flags it"
+  - "A test or fixture needs a URL carrying userinfo (a user and password before the @ and host) and leak-check flags it"
   - "A fixture needs a hostname and the tempting choice is a real internal host with its TLD swapped to example.*"
   - "Someone proposes a fixture exclusion, allowlist entry, or weaker regex in the publish gate"
 symptoms:
@@ -24,9 +24,9 @@ tags:
 
 ## Context
 
-`scripts/leak-check.sh` is the gate before any push of this public mirror. Its second structural check flags every tracked line matching `[a-z]+://[^ /:]+:[^ /@]+@host`, deliberately with no fixture exclusion: a credential URL in a test is indistinguishable from one in a config. When the dispatch runner's credential-guard tests arrived in PR #26, the scan fired three times on `tests/test_codex_dispatch_run.py`, whose whole point is to feed the guard URLs that look like production credentials.
+`scripts/leak-check.sh` is the gate before any push of this public mirror. Its second structural check flags every tracked line whose URL carries userinfo (scheme, `://`, user, colon, password, `@`, host), deliberately with no fixture exclusion: a credential URL in a test is indistinguishable from one in a config. When the dispatch runner's credential-guard tests arrived in PR #26, the scan fired three times on `tests/test_codex_dispatch_run.py`, whose whole point is to feed the guard URLs that look like production credentials.
 
-Separately, the private-term blocklist (`scripts/leak-terms.local.txt`, gitignored, read by the same script) caught a real internal hostname that had been placed inside an `example.net` fixture URL. The `example.*` TLDs satisfy the structural checks, but the blocklist matches substrings anywhere in a tracked file, so a real host with its TLD swapped is still a leak.
+Separately, the private-term blocklist (`scripts/leak-terms.local.txt`, gitignored and therefore absent from the tree; the script reads it when present) caught a real internal hostname that had been placed inside an `example.net` fixture URL. The `example.*` TLDs satisfy the structural checks, but the blocklist matches substrings anywhere in a tracked file, so a real host with its TLD swapped is still a leak.
 
 ## Guidance
 
@@ -39,7 +39,7 @@ Separately, the private-term blocklist (`scripts/leak-terms.local.txt`, gitignor
    fh.write("db: postgres://%s@db-prod.example.com:5432/x\n" % USERINFO)
    ```
 
-   (`tests/test_codex_dispatch_run.py` does exactly this.) The guard under test still sees `postgres://u:p@db-prod.example.com:5432/x`.
+   (`tests/test_codex_dispatch_run.py` does exactly this.) The guard under test still sees the full URL: `postgres://` followed by `u:p@db-prod.example.com:5432/x`. (This doc splits it the same way, for the same reason.)
 
 2. **Invent fixture hosts outright.** `db-prod.example.com`, `db-proxy.example.net`: names with no real counterpart. Never take a real host and change only its TLD; the blocklist does not care about TLDs.
 
@@ -57,11 +57,7 @@ The mirror is public. The structural checks are the only defence that needs no l
 
 ## Examples
 
-Flagged:
-
-```python
-fh.write("db: postgres://u:p@db-prod.example.com:5432/x\n")
-```
+Flagged: the same `fh.write(...)` with the userinfo written inline, i.e. `postgres://` immediately followed by `u:p@db-prod.example.com:5432/x` as one literal.
 
 Clean, same runtime value:
 
