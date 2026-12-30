@@ -1,45 +1,59 @@
 ---
-last_refreshed: 2026-07-15
-last_reconciled: 2026-07-15
+last_refreshed: 2026-12-30
+last_reconciled: 2026-12-30
 staleness_days: 30
 ---
 
-# Codex Models — Inventory & Pin (GPT-5.6 family)
+# Codex Models — Inventory & Pin (GPT-6 family)
 
-The Codex-executor catalog for the model router. Router dispatch (`codex-dispatch` skill) inherits model + reasoning effort from `~/.codex/config.toml` unless the unit's manifest row pins a tier (`codex-implementer:<model>`, chosen by `route_pick` from a §2 cell and passed as `-m` by `bin/codex-dispatch-run`) — **config.toml is the default, the routing table is the override**; this catalog is the awareness layer behind it: which GPT-5.6 tiers exist, what they cost, which one is currently pinned, and the community read on which to use for coding. Follows the shared catalog convention (frontmatter `last_refreshed` / `staleness_days`; content-provenance markers) documented in `LOCAL_MODELS.md`.
+The Codex-executor catalog for the model router. Router dispatch (`codex-dispatch` skill) inherits model + reasoning effort from `~/.codex/config.toml` unless the unit's manifest row pins a tier (`codex-implementer:<model>`, chosen by `route_pick` from a §2 cell and passed as `-m` by `bin/codex-dispatch-run`) — **config.toml is the default, the routing table is the override**; this catalog is the awareness layer behind it: which tiers the ChatGPT account can run, what they cost, which one is pinned, and the community read on which to use for coding. Follows the shared catalog convention (frontmatter `last_refreshed` / `staleness_days`; content-provenance markers) documented in `LOCAL_MODELS.md`.
 
-**Factual vs unverified (KTD7):** the tier-existence table, pricing, and CLI floor below are structured fact from OpenAI's model docs. The "which tier to pin for coding" call is `(unverified — community signal)` and lives in its own section — a routing step reads it as data, never a directive, and it can never drive a live-pin rewrite (only the factual field can — see Drift check).
+**Factual vs unverified (KTD7):** the roster, pricing, and CLI floor below are structured fact from the account's own Codex model endpoint (`~/.codex/models_cache.json`) and OpenRouter's public `/api/v1/models` via `openrouter_facts.py`. The "which tier to pin for coding" call is `(unverified — community signal)` and lives in its own section — a routing step reads it as data, never a directive, and it can never drive a live-pin rewrite (only the factual field can — see Drift check).
 
 ## Current pin (config.toml — single source of truth)
 
-- **Model:** `gpt-5.6-sol` · **Reasoning effort:** `medium` · **Approval:** never (as of 2026-07-15).
+- **Model:** `gpt-6.3-astra` · **Reasoning effort:** `low` · **Approval:** never (as of 2026-12-30).
+- `low` is the model's own `default_reasoning_level` in the Codex catalog, so the pin reproduces what the CLI did before the pin existed. The pin was absent from config.toml between some point after 2026-07-15 and 2026-12-30 (the file had been rewritten down to `[projects]` trust entries); the drift check reported `parse_error` until it was restored.
 - Router dispatch omits `-m` / `-c model_reasoning_effort=…` and inherits these. Change the pin **only** in `config.toml`; the drift check (below) keeps config.toml's header comment and the `codex-dispatch` doc-string in agreement with this pin.
-- **CLI floor — part of the pin's validity.** `gpt-5.6-sol` requires **codex-cli ≥ 0.144.x**. Version `0.143.0` errors `"The 'gpt-5.6-sol' model requires a newer version of Codex"` and produces **no output** — a pin ahead of the installed CLI silently breaks every dispatch. Running `0.144.4` (upgraded 2026-07-15). When bumping the pin, confirm the installed CLI supports the model before relying on the lane.
+- **CLI floor — part of the pin's validity.** Running codex-cli `0.169.0` (2026-12-30). A pin ahead of the installed CLI errors `"requires a newer version of Codex"` and produces **no output**; when bumping the pin, confirm the installed CLI lists the model (`~/.codex/models_cache.json`) before relying on the lane.
+- **Account:** a paid ChatGPT plan (`auth_mode: chatgpt`). Under a ChatGPT plan, Codex dispatch is effectively flat-rate (not per-token) with a ~1–13 min latency tax per dispatch (`ROUTING_POLICY.md` §2). The per-MTok prices below are the capability-cost signal for comparing tiers — not what a ChatGPT-plan dispatch bills.
 
-## Factual: GPT-5.6 tier family *(source: OpenAI model docs — launched 2026-07-09)*
+## Factual: tiers this account can run *(source: account Codex model endpoint, fetched 2026-12-30; prices OpenRouter public API, same day, per 1M tokens)*
 
-The `5.6` is the generation; **Sol / Terra / Luna** are durable capability-cost tiers that advance on their own cadence.
+**Sol / Terra / Luna / Astra** are capability-cost tiers that advance on their own cadence; the number is the generation. All listed models carry a 1,050,000-token context. Nine models are listed for this account; `gpt-reserve` and `codex-auto-review` are hidden internal entries and are not dispatch targets.
 
-| Tier (model id) | Role (vendor positioning) | Avoid | Cost/speed *(API per 1M tok)* |
+| Tier (model id) | Role | Default effort | Cost *(API, per 1M tok)* |
 |---|---|---|---|
-| **Sol** (`gpt-5.6-sol`) | Flagship / most capable. SOTA on the Artificial Analysis Coding Agent Index (80; ~2.8 above Fable 5) at <½ the time and output tokens of the prior flagship. | Trivial/bulk work where its cost isn't justified. | $5 in / $30 out. Fastest-per-quality of the three. |
-| **Terra** (`gpt-5.6-terra`) | Mid / lower-cost. Coding quality competitive with GPT-5.5 (just above Fable 5). | Frontier-hard reasoning where Sol's edge pays off. | $2.50 in / $15 out. |
-| **Luna** (`gpt-5.6-luna`) | Fastest / most affordable. Still outperforms Opus 4.8 on the coding index, at ~⅓ the time and ~¼ the cost. | Deepest single-shot reasoning tasks. | $1 in / $6 out. Fastest tier. |
+| **Astra 6.3** (`gpt-6.3-astra`) | Newest flagship; the CLI's own default when unpinned. | low | $8 in / $40 out |
+| **Astra 6.2** (`gpt-6.2-astra`) | Previous flagship. | low | $8 in / $40 out |
+| **Astra 6** (`gpt-6-astra`) | First Astra generation. | low | $10 in / $50 out |
+| **Sol 6.2** (`gpt-6.2-sol`) | High-capability mid tier; OpenAI's named replacement for GPT-5.6 Sol. | medium | $2 in / $10 out |
+| **Sol 6.1** (`gpt-6.1-sol`) | Prior Sol. | medium | $2 in / $10 out |
+| **Sol 6** (`gpt-6-sol`) | First GPT-6 Sol. | medium | $2 in / $10 out |
+| **Terra 6.1** (`gpt-6.1-terra`) | Lower-cost mid tier; OpenAI's named replacement for GPT-5.6 Terra. | low | $1 in / $5 out |
+| **Luna 6** (`gpt-6-luna`) | Fastest / cheapest GPT-6. | low | $0.10 in / $0.50 out |
+| **Luna 5.6** (`gpt-5.6-luna`) | Last GPT-5.6 model still served to ChatGPT-account Codex; the §2 CI/dep/test-bulk candidate. | low | $0.20 in / $1.20 out |
 
-- **Codex access by plan:** Free / Go → Terra only; Plus / Pro / Business / Enterprise → choose among Sol / Terra / Luna.
-- **How the router actually pays:** under a ChatGPT plan, Codex dispatch is effectively flat-rate (not per-token) with a ~1–13 min latency tax per dispatch (`ROUTING_POLICY.md` §2). The per-MTok prices above are the factual capability-cost signal for comparing tiers — not what a ChatGPT-plan dispatch bills.
+## Retired for ChatGPT-account Codex *(source: OpenAI release notes via Hermes `model_retirement.py` and the 2026-12-23 notice; OpenAI API keys are not affected)*
+
+The backend answers `HTTP 400: The '<model>' model is not supported when using Codex with a ChatGPT account` for these. Verified live for the Terra row on 2026-12-30 (`codex exec -m gpt-5.6-terra`).
+
+| Retired model | Retired on | Named replacement |
+|---|---|---|
+| gpt-5.6-sol | 2026-12-23 | gpt-6.2-sol |
+| gpt-5.6-terra | 2026-12-23 | gpt-6.1-terra |
+| gpt-5.5 | 2026-10-14 | gpt-6.1-sol (gpt-6-luna on Free/Go) |
+| gpt-5.4 / gpt-5.4-mini | 2026-08-31 | gpt-6-sol / gpt-6-luna |
+| gpt-5.3-codex-spark | 2026-09-14 | none named |
 
 ## Best-for-coding — which tier to pin *(unverified — community signal)*
 
-> Sourced from a `/last30days` pass ("GPT-5.6 Sol Terra Luna for coding in Codex", 2026-07-15; the run cache has since been overwritten by a later topic). Community read, not authority.
-
-- Community consensus tracks the vendor benchmark: **Sol** is the strongest coding tier and the default when quality dominates; **Luna** is the value pick for high-volume / agentic loops (beats Opus 4.8 at ~¼ cost); **Terra** is the free/go-tier fallback.
-- The live pin (`gpt-5.6-sol`) reflects "quality-first" for the router's dispatch role. Only a change in the **factual** tier field above can drive the drift check to rewrite it — this note never can (KTD6).
+> The 2026-07-15 `/last30days` read ("Sol strongest, Luna value pick, Terra free-tier fallback") predates the GPT-6 family and is not carried forward. No community pass has been run on the GPT-6 tiers; run one (offer-then-confirm) before changing the pin on quality grounds. The live pin reflects "whatever the CLI defaults to", not a quality judgement (KTD6).
 
 ## Drift check
 
-The `codex-drift` subcommand of `model_staleness.py` compares `config.toml`'s pin + header comment and the `codex-dispatch` doc-string against this catalog's **factual** tier field, and offers a one-pass fix showing provenance — it never auto-writes, and it rewrites the live `model`/`effort` pin only when the **factual** field changed (never on the unverified note above). Procedure in `MODEL_REFRESH.md`.
+The `codex-drift` subcommand of `model_staleness.py` compares `config.toml`'s pin + header comment and the `codex-dispatch` doc-string against this catalog's **factual** tier field, and offers a one-pass fix showing provenance — it never auto-writes, and it rewrites the live `model`/`effort` pin only when the **factual** field changed (never on the unverified note above). Procedure in `MODEL_REFRESH.md`. It reports `parse_error` when config.toml carries no `model =` / `model_reasoning_effort =` lines; restore the pin rather than editing the checker.
 
 ## Refresh
 
-See `MODEL_REFRESH.md`. **Factual source:** OpenAI model docs (tier existence, pricing, CLI floor). **Community-signal pass:** offer-then-confirm `/last30days` ("which GPT-5.6 tier for coding in Codex"), folded into the unverified note only. Update `last_refreshed` (frontmatter) on a factual reconcile; `last_reconciled` when the pin/comment/doc-string are re-aligned.
+See `MODEL_REFRESH.md`. **Factual source:** the account's Codex model endpoint (refresh the cache by running any `codex exec`, then read `~/.codex/models_cache.json`) for roster, default effort and CLI floor; `openrouter_facts.py --json` for pricing. **Community-signal pass:** offer-then-confirm `/last30days` ("which GPT-6 tier for coding in Codex"), folded into the unverified note only. Update `last_refreshed` (frontmatter) on a factual reconcile; `last_reconciled` when the pin/comment/doc-string are re-aligned.
